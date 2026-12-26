@@ -7,6 +7,20 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const state = { organizations: [], activeOrganizationId: "", gauges: [], activities: [], scanner: null, scanHandled: false };
+  const ICON_PATHS = {
+    gauge: '<circle cx="12" cy="12" r="9"/><path d="m12 12 4-4M12 6v1M6 12h1M18 12h-1"/>',
+    open: '<path d="M7 17 17 7M8 7h9v9"/>',
+    qr: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/>',
+    out: '<path d="M7 17 17 7M8 7h9v9"/>',
+    back: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    swap: '<path d="M17 3l4 4-4 4M21 7H8M7 21l-4-4 4-4M3 17h13"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>'
+  };
+  const icon = (name, label = "") => `<svg class="ico" viewBox="0 0 24 24" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${ICON_PATHS[name]}</svg>`;
   const viewTitles = { dashboard: "Overview", registry: "Gauge registry", scanner: "QR scanner", activity: "Borrowing", product: "Product passport" };
 
   function localDateString(date = new Date()) {
@@ -137,7 +151,6 @@
       select.value = organization.id;
       $("#active-org-initials").textContent = organization.name.trim().charAt(0).toUpperCase();
       $("#dashboard-org-name").textContent = organization.name;
-      $("#workspace-label").textContent = organization.name;
     }
   }
 
@@ -414,7 +427,6 @@
     if (!viewTitles[name]) return;
     $$(".view").forEach((view) => view.classList.toggle("active", view.id === `${name}-view`));
     $$(".nav-link").forEach((link) => link.classList.toggle("active", link.dataset.view === name));
-    $("#breadcrumb-current").textContent = viewTitles[name];
     if (name === "registry") renderRegistry();
     if (name === "activity") {
       renderBorrowings();
@@ -440,18 +452,18 @@
     const root = $("#quick-search-results");
     const term = query.trim().toLowerCase();
     const actions = [
-      { key: "scan", icon: "⌗", title: "Scan equipment", subtitle: "Open camera or scan a QR image", shortcut: "SCAN" },
-      { key: "due", icon: "◷", title: "Calibration due", subtitle: "Find due-soon and overdue gauges", shortcut: "DUE" },
-      { key: "borrowed", icon: "↩", title: "Check-ins due", subtitle: "View checked-out equipment", shortcut: "OUT" },
-      { key: "activity", icon: "↔", title: "Activity log", subtitle: "Review registrations, calibration, and loans", shortcut: "LOG" }
+      { key: "scan", icon: icon("qr"), title: "Scan equipment", subtitle: "Open camera or scan a QR image", shortcut: "SCAN" },
+      { key: "due", icon: icon("clock"), title: "Calibration due", subtitle: "Find due-soon and overdue gauges", shortcut: "DUE" },
+      { key: "borrowed", icon: icon("back"), title: "Check-ins due", subtitle: "View checked-out equipment", shortcut: "OUT" },
+      { key: "activity", icon: icon("swap"), title: "Activity log", subtitle: "Review registrations, calibration, and loans", shortcut: "LOG" }
     ];
     const actionMarkup = actions.filter((action) => !term || `${action.title} ${action.subtitle}`.toLowerCase().includes(term))
       .map((action) => `<button class="quick-result" data-quick="${action.key}"><span class="quick-result-icon">${action.icon}</span><span><strong>${action.title}</strong><small>${action.subtitle}</small></span><kbd>${action.shortcut}</kbd></button>`);
     const gaugeMarkup = state.gauges.filter((gauge) => [gauge.id, gauge.name, gauge.serialNumber, gauge.category, gauge.location, gauge.checkout?.borrower]
       .some((value) => String(value || "").toLowerCase().includes(term)))
       .slice(0, 8)
-      .map((gauge) => `<button class="quick-result" data-quick="details" data-id="${escapeHtml(gauge.id)}"><span class="quick-result-icon gauge-result-icon">⌖</span><span><strong>${escapeHtml(gauge.name)}</strong><small>${escapeHtml(gauge.id)} · ${escapeHtml(gauge.serialNumber)} · ${statusFor(gauge).label}${gauge.checkout ? ` · With ${escapeHtml(gauge.checkout.borrower)}` : ""}</small></span><kbd>OPEN</kbd></button>`);
-    root.innerHTML = `${actionMarkup.length ? `<div class="quick-results-label">${term ? "ACTIONS" : "QUICK ACTIONS"}</div>${actionMarkup.join("")}` : ""}${gaugeMarkup.length ? `<div class="quick-results-label">EQUIPMENT</div>${gaugeMarkup.join("")}` : ""}${!actionMarkup.length && !gaugeMarkup.length ? `<div class="quick-no-results">No matches. Try a gauge ID, serial number, borrower, or location.</div>` : ""}`;
+      .map((gauge) => `<button class="quick-result" data-quick="details" data-id="${escapeHtml(gauge.id)}"><span class="quick-result-icon gauge-result-icon">${icon("gauge")}</span><span><strong>${escapeHtml(gauge.name)}</strong><small>${escapeHtml(gauge.id)} · ${escapeHtml(gauge.serialNumber)} · ${statusFor(gauge).label}${gauge.checkout ? ` · With ${escapeHtml(gauge.checkout.borrower)}` : ""}</small></span><kbd>OPEN</kbd></button>`);
+    root.innerHTML = `${actionMarkup.length ? `<div class="quick-results-label">${term ? "ACTIONS" : "SUGGESTED"}</div>${actionMarkup.join("")}` : ""}${gaugeMarkup.length ? `<div class="quick-results-label">EQUIPMENT</div>${gaugeMarkup.join("")}` : ""}${!actionMarkup.length && !gaugeMarkup.length ? `<div class="quick-no-results">No matches. Try a gauge ID, serial number, borrower, or location.</div>` : ""}`;
     root.querySelector(".quick-result")?.classList.add("selected");
   }
 
@@ -524,8 +536,8 @@
     counterAnimations.set(element, window.requestAnimationFrame(update));
   }
 
-  function equipmentMarkup(gauge) {
-    return `<div class="equipment-cell"><span class="equipment-icon">⌖</span><span><strong>${escapeHtml(gauge.name)}</strong><small>SN ${escapeHtml(gauge.serialNumber)}</small></span></div>`;
+  function equipmentMarkup(gauge, sub = `SN ${gauge.serialNumber}`) {
+    return `<div class="equipment-cell"><span class="equipment-icon">${icon("gauge")}</span><span><strong>${escapeHtml(gauge.name)}</strong><small>${escapeHtml(sub)}</small></span></div>`;
   }
 
   function renderDashboard() {
@@ -539,8 +551,6 @@
     animateCounter($("#stat-due"), dueSoon + overdue);
     animateCounter($("#stat-borrowed"), borrowed);
     $("#overdue-caption").textContent = `${overdue} overdue`;
-    $("#quick-due-count").textContent = `${dueSoon + overdue} need attention`;
-    $("#quick-borrowed-count").textContent = `${borrowed} currently borrowed`;
     $("#chart-total").textContent = `${total} ${total === 1 ? "instrument" : "instruments"}`;
     $("#chart-calibrated").textContent = calibrated;
     $("#chart-due-soon").textContent = dueSoon;
@@ -564,7 +574,7 @@
     $("#dashboard-equipment-body").innerHTML = ordered.map((gauge) => {
       const days = dayDifference(gauge.nextCalibrationDate);
       const sub = days < 0 ? `${Math.abs(days)} days overdue` : days === 0 ? "Due today" : `In ${days} days`;
-      return `<tr><td>${equipmentMarkup(gauge)}</td><td><span class="id-code">${escapeHtml(gauge.id)}</span></td><td><span class="date-value">${formatDate(gauge.nextCalibrationDate)}</span><span class="date-sub">${sub}</span></td><td>${statusMarkup(gauge)}</td><td><div class="row-actions"><button class="row-action" data-action="details" data-id="${escapeHtml(gauge.id)}" title="View details" aria-label="View ${escapeHtml(gauge.name)} details">↗</button></div></td></tr>`;
+      return `<tr><td>${equipmentMarkup(gauge)}</td><td><span class="id-code">${escapeHtml(gauge.id)}</span></td><td><span class="date-value">${formatDate(gauge.nextCalibrationDate)}</span><span class="date-sub">${sub}</span></td><td>${statusMarkup(gauge)}</td><td><div class="row-actions"><button class="row-action" data-action="details" data-id="${escapeHtml(gauge.id)}" title="View details" aria-label="View ${escapeHtml(gauge.name)} details">${icon("open")}</button></div></td></tr>`;
     }).join("");
     $("#dashboard-empty").classList.toggle("hidden", total > 0);
     $(".equipment-panel .table-wrap").classList.toggle("hidden", total === 0);
@@ -588,9 +598,9 @@
       const days = dayDifference(gauge.nextCalibrationDate);
       const sub = days < 0 ? `${Math.abs(days)} days overdue` : days === 0 ? "Due today" : `In ${days} days`;
       const checkoutAction = gauge.checkout
-        ? `<button class="row-action" data-action="return" data-id="${escapeHtml(gauge.id)}" title="Check in" aria-label="Check in ${escapeHtml(gauge.name)}">↩</button>`
-        : `<button class="row-action" data-action="checkout" data-id="${escapeHtml(gauge.id)}" title="Check out" aria-label="Check out ${escapeHtml(gauge.name)}">↗</button>`;
-      return `<tr><td>${equipmentMarkup(gauge)}</td><td><span class="id-code">${escapeHtml(gauge.id)}</span>${gauge.checkout ? `<span class="date-sub">With ${escapeHtml(gauge.checkout.borrower)}</span>` : ""}</td><td>${escapeHtml(gauge.category)}</td><td><span class="date-value">${formatDate(gauge.nextCalibrationDate)}</span><span class="date-sub">${sub}</span></td><td>${escapeHtml(gauge.location)}</td><td>${statusMarkup(gauge)}</td><td><div class="row-actions"><button class="row-action" data-action="details" data-id="${escapeHtml(gauge.id)}" title="QR and details" aria-label="View ${escapeHtml(gauge.name)} QR and details">⌗</button><button class="row-action" data-action="calibrate" data-id="${escapeHtml(gauge.id)}" title="Record calibration" aria-label="Record calibration for ${escapeHtml(gauge.name)}">✓</button><button class="row-action" data-action="edit" data-id="${escapeHtml(gauge.id)}" title="Edit equipment" aria-label="Edit ${escapeHtml(gauge.name)}">✎</button>${checkoutAction}<button class="row-action danger-action" data-action="delete" data-id="${escapeHtml(gauge.id)}" title="Remove equipment" aria-label="Remove ${escapeHtml(gauge.name)}">×</button></div></td></tr>`;
+        ? `<button class="row-action" data-action="return" data-id="${escapeHtml(gauge.id)}" title="Check in" aria-label="Check in ${escapeHtml(gauge.name)}">${icon("back")}</button>`
+        : `<button class="row-action" data-action="checkout" data-id="${escapeHtml(gauge.id)}" title="Check out" aria-label="Check out ${escapeHtml(gauge.name)}">${icon("out")}</button>`;
+      return `<tr><td>${equipmentMarkup(gauge)}</td><td><span class="id-code">${escapeHtml(gauge.id)}</span>${gauge.checkout ? `<span class="date-sub">With ${escapeHtml(gauge.checkout.borrower)}</span>` : ""}</td><td>${escapeHtml(gauge.category)}</td><td><span class="date-value">${formatDate(gauge.nextCalibrationDate)}</span><span class="date-sub">${sub}</span></td><td>${escapeHtml(gauge.location)}</td><td>${statusMarkup(gauge)}</td><td><div class="row-actions"><button class="row-action" data-action="details" data-id="${escapeHtml(gauge.id)}" title="QR and details" aria-label="View ${escapeHtml(gauge.name)} QR and details">${icon("qr")}</button><button class="row-action" data-action="calibrate" data-id="${escapeHtml(gauge.id)}" title="Record calibration" aria-label="Record calibration for ${escapeHtml(gauge.name)}">${icon("check")}</button><button class="row-action" data-action="edit" data-id="${escapeHtml(gauge.id)}" title="Edit equipment" aria-label="Edit ${escapeHtml(gauge.name)}">${icon("edit")}</button>${checkoutAction}<button class="row-action danger-action" data-action="delete" data-id="${escapeHtml(gauge.id)}" title="Remove equipment" aria-label="Remove ${escapeHtml(gauge.name)}">${icon("trash")}</button></div></td></tr>`;
     }).join("");
     $("#registry-empty").classList.toggle("hidden", gauges.length !== 0);
     $(".registry-panel .table-wrap").classList.toggle("hidden", gauges.length === 0);
@@ -600,8 +610,8 @@
     const items = state.activities.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
     const labels = { checkout: "Checked out", return: "Returned", register: "Registered", update: "Profile updated", calibration: "Calibrated" };
     $("#dashboard-activity").innerHTML = items.length ? items.map((item) => `
-      <div class="recent-item"><span class="recent-symbol ${item.type === "return" || item.type === "register" || item.type === "calibration" ? "return" : ""}">${item.type === "return" || item.type === "calibration" ? "✓" : item.type === "checkout" ? "↗" : "✎"}</span><div class="recent-description"><strong>${labels[item.type] || "Updated"}</strong> ${escapeHtml(item.name)}<span class="recent-date">${escapeHtml(item.borrower || "GaugeTrack")} · ${formatDateTime(item.date)}</span></div></div>
-    `).join("") : `<div class="recent-item"><span class="recent-symbol">·</span><div class="recent-description">No recent equipment activity<span class="recent-date">Check out a gauge to get started</span></div></div>`;
+      <div class="recent-item"><span class="recent-symbol ${item.type === "return" || item.type === "register" || item.type === "calibration" ? "return" : ""}">${item.type === "return" || item.type === "calibration" ? icon("check") : item.type === "checkout" ? icon("out") : icon("edit")}</span><div class="recent-description"><strong>${labels[item.type] || "Updated"}</strong> ${escapeHtml(item.name)}<span class="recent-date">${escapeHtml(item.borrower || "GaugeTrack")} · ${formatDateTime(item.date)}</span></div></div>
+    `).join("") : `<div class="recent-item"><span class="recent-symbol">${icon("clock")}</span><div class="recent-description">No recent equipment activity<span class="recent-date">Check out a gauge to get started</span></div></div>`;
   }
 
   function renderActivity() {
@@ -619,7 +629,7 @@
         item.type === "checkout" ? `${item.borrower}${item.department ? ` · ${item.department}` : ""}` :
           `${item.borrower || "GaugeTrack"}${item.department ? ` · ${item.department}` : ""}${item.notes ? ` · ${item.notes}` : ""}`;
       const statusClass = item.type === "checkout" ? "status-due-soon" : "status-calibrated";
-      return `<tr><td><span class="status ${statusClass}">${labels[item.type] || "Updated"}</span></td><td>${equipmentMarkup({ name: item.name, serialNumber: item.gaugeId })}</td><td>${escapeHtml(who)}</td><td>${formatDate(item.expectedReturnDate)}</td><td>${formatDateTime(item.date)}</td></tr>`;
+      return `<tr><td><span class="status ${statusClass}">${labels[item.type] || "Updated"}</span></td><td>${equipmentMarkup({ name: item.name }, item.gaugeId)}</td><td>${escapeHtml(who)}</td><td>${formatDate(item.expectedReturnDate)}</td><td>${formatDateTime(item.date)}</td></tr>`;
     }).join("");
     $("#activity-empty").classList.toggle("hidden", events.length !== 0);
     $(".registry-panel .table-wrap", $("#activity-view")).classList.toggle("hidden", events.length === 0);
@@ -633,7 +643,7 @@
     $("#borrowing-body").innerHTML = borrowed.map((gauge) => {
       const checkout = gauge.checkout;
       const overdue = parseDate(checkout.expectedReturnDate) < parseDate(localDateString());
-      return `<tr><td>${equipmentMarkup(gauge)}<span class="date-sub">${escapeHtml(gauge.id)}</span></td><td><strong class="borrower-name">${escapeHtml(checkout.borrower)}</strong></td><td>${escapeHtml(checkout.department)}</td><td><span class="date-value">${formatDateTime(checkout.checkedOutAt)}</span></td><td><span class="date-value">${formatDate(checkout.expectedReturnDate)}</span></td><td><span class="status ${overdue ? "status-overdue" : "status-due-soon"}">${overdue ? "Overdue" : "Borrowed"}</span></td><td><button class="button button-outline button-small borrowing-return" data-action="return" data-id="${escapeHtml(gauge.id)}">Check in</button></td></tr>`;
+      return `<tr><td>${equipmentMarkup(gauge, `${gauge.id} · SN ${gauge.serialNumber}`)}</td><td><strong class="borrower-name">${escapeHtml(checkout.borrower)}</strong></td><td>${escapeHtml(checkout.department)}</td><td><span class="date-value">${formatDateTime(checkout.checkedOutAt)}</span></td><td><span class="date-value">${formatDate(checkout.expectedReturnDate)}</span></td><td><span class="status ${overdue ? "status-overdue" : "status-due-soon"}">${overdue ? "Overdue" : "Borrowed"}</span></td><td><button class="button button-outline button-small borrowing-return" data-action="return" data-id="${escapeHtml(gauge.id)}">Check in</button></td></tr>`;
     }).join("");
     $("#borrowing-empty").classList.toggle("hidden", borrowed.length !== 0);
     $(".borrowing-panel .table-wrap").classList.toggle("hidden", borrowed.length === 0);
@@ -644,7 +654,7 @@
     const previous = select.value;
     select.innerHTML = state.gauges.length
       ? `<option value="">Select a sample gauge...</option>${state.gauges.map((gauge) => `<option value="${escapeHtml(gauge.id)}">${escapeHtml(gauge.id)} · ${escapeHtml(gauge.name)} · ${statusFor(gauge).label}</option>`).join("")}`
-      : `<option value="">Load sample data to get started</option>`;
+      : `<option value="">Add equipment to get started</option>`;
     if (state.gauges.some((gauge) => gauge.id === previous)) select.value = previous;
   }
 
@@ -1208,12 +1218,11 @@
     const linkDisabled = hasPublicAppUrl() ? "" : `disabled title="Publish GaugeTrack to HTTPS to enable product links"`;
     $("#product-passport-content").innerHTML = `
       <div class="passport-topbar">
-        <a class="passport-brand" href="#" data-view="dashboard"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>Gauge<span>Track</span></a>
-        <span class="passport-secure"><i></i> EQUIPMENT PASSPORT</span>
+        <a class="passport-brand" href="#" data-view="dashboard"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>GaugeTrack</a>
+        <span class="passport-secure">Equipment passport</span>
       </div>
       <section class="passport-hero">
         <div class="passport-heading">
-          <div class="eyebrow">PRODUCT DETAIL <span class="eyebrow-line"></span></div>
           <h1>${escapeHtml(gauge.name)}</h1>
           <p>Equipment passport · <span class="id-code">${escapeHtml(gauge.id)}</span></p>
           ${statusMarkup(gauge)}
@@ -1226,7 +1235,7 @@
       </section>
       ${hostingWarning}
       <section class="passport-card">
-        <div class="passport-card-heading"><div><div class="eyebrow">EQUIPMENT PROFILE</div><h2>Product details</h2></div><span class="passport-update">${escapeHtml(message)}</span></div>
+        <div class="passport-card-heading"><div><h2>Product details</h2></div><span class="passport-update">${escapeHtml(message)}</span></div>
         <div class="passport-details">
           <div><small>ORGANIZATION</small><strong>${escapeHtml(gauge.organizationName || activeOrganization()?.name || "Not specified")}</strong></div>
           <div><small>GAUGE ID</small><strong>${escapeHtml(gauge.id)}</strong></div>
@@ -1243,7 +1252,7 @@
           <button class="button button-outline" data-action="download-qr" data-id="${escapeHtml(gauge.id)}">Download QR image</button>
         </div>
       </section>
-      <footer class="passport-footer">GAUGETRACK · CALIBRATION &amp; TOOL CONTROL <span>Scan the QR code to reopen this product passport.</span></footer>
+      <footer class="passport-footer">GaugeTrack <span>Scan the QR code to reopen this product passport.</span></footer>
     `;
     makeQr($("#product-passport-qr"), gauge, 320);
   }
@@ -1343,19 +1352,14 @@
     if (target.id === "manage-organizations") return openOrganizationManager();
     if (target.dataset.organizationSelect) return switchOrganization(target.dataset.organizationSelect);
     if (target.dataset.organizationDelete) return deleteOrganization(target.dataset.organizationDelete);
-    if (target.id === "open-quick-search") return openQuickSearch();
+    if (target.id === "open-quick-search" || target.id === "open-quick-search-mobile") return openQuickSearch();
     if (target.id === "add-equipment") return openNewEquipmentForm();
     if (target.dataset.quick) return runQuickAction(target.dataset.quick, target.dataset.id);
+    if (target.closest(".menu-list")) $("#data-menu").open = false;
     if (target.id === "export-csv") return exportCsv();
     if (target.id === "backup-json") return exportBackup();
     if (target.id === "restore-json") return $("#backup-file").click();
     if (target.id === "load-samples" || target.id === "registry-load-samples") return loadSamples();
-    if (target.id === "demo-steps-toggle") {
-      const steps = $("#demo-steps");
-      const hidden = steps.classList.toggle("hidden");
-      target.innerHTML = hidden ? "Show demo steps <span>⌄</span>" : "Hide demo steps <span>⌃</span>";
-      return;
-    }
     if (target.id === "lookup-mock") {
       const id = $("#mock-qr-select").value;
       return id ? showLookupResult(gaugeById(id)) : showLookupResult(null);
@@ -1444,7 +1448,8 @@
   state.gauges = storedData.gauges;
   state.activities = storedData.activities;
   renderOrganizationSwitcher();
-  $("#today-label").textContent = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date());
+  document.querySelector("[data-brand]").addEventListener("click", (event) => { event.preventDefault(); changeView("dashboard"); });
+  document.addEventListener("click", (event) => { const menu = $("#data-menu"); if (menu && menu.open && !menu.contains(event.target)) menu.open = false; });
   renderAll();
 
   const urlQuery = new URLSearchParams(window.location.search);
